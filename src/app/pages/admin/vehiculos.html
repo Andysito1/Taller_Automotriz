@@ -132,7 +132,7 @@
                 <th scope="col">Modelo</th>
                 <th scope="col">Año</th>
                 <th scope="col">Placa</th>
-                <!-- <th scope="col">Foto</th> -->
+                <th scope="col">Imagen</th>
                 <th scope="col" class="text-end">Acciones</th>
               </tr>
             </thead>
@@ -145,15 +145,15 @@
                   <td>{{ vehiculo.modelo }}</td>
                   <td>{{ vehiculo.anio }}</td>
                   <td>{{ vehiculo.placa }}</td>
-                  <!-- <td>
-                    @if (vehiculo.imagen) {
-                      <img [src]="getImageUrl(vehiculo.imagen)" [alt]="vehiculo.placa" class="rounded shadow-sm" style="width: 45px; height: 45px; object-fit: cover;">
+                  <td>
+                    @if (getImagenLocal(vehiculo); as imgUrl) {
+                      <img [src]="imgUrl" [alt]="vehiculo.placa" class="rounded shadow-sm" style="width: 45px; height: 45px; object-fit: cover; cursor: pointer;" (click)="openImagePreview(imgUrl)" title="Ver imagen">
                     } @else {
                       <div class="bg-light rounded d-flex align-items-center justify-content-center text-muted" style="width: 45px; height: 45px;">
                         <i class="bi bi-camera"></i>
                       </div>
                     }
-                  </td> -->
+                  </td>
                   <td class="text-end">
                     <div class="btn-group" role="group">
                       <button type="button" class="btn btn-sm btn-outline-primary" (click)="editVehiculo(vehiculo)">
@@ -181,6 +181,25 @@
   } @else {
     <div class="alert alert-info" role="alert">
       No se encontraron vehículos registrados con los filtros actuales.
+    </div>
+  }
+
+  @if (previewImageUrl(); as previewUrl) {
+    <div class="modal-backdrop fade show" style="z-index: 1060;" (click)="closeImagePreview()"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="z-index: 1065;">
+      <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content bg-transparent border-0">
+          <div class="modal-header border-0 pb-0">
+            <button type="button" class="btn-close btn-close-white ms-auto" (click)="closeImagePreview()" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body text-center">
+            <img [src]="previewUrl" class="img-fluid rounded shadow-lg" style="max-height: 75vh;" alt="Vista previa de la imagen del vehículo">
+          </div>
+          <div class="modal-footer border-0 justify-content-center pt-0">
+            <button type="button" class="btn btn-light px-4" (click)="closeImagePreview()">Cerrar</button>
+          </div>
+        </div>
+      </div>
     </div>
   }
 </div>

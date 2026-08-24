@@ -40,7 +40,13 @@ export class Vehiculos implements OnInit {
   public currentVehiculoId = signal<number | null>(null);
   public notifyingAutoReadyId: number | null = null;
   private selectedFile: File | null = null;
+  private selectedFileDataUrl: string | null = null;
   public solicitudesPendientes = signal<SolicitudReserva[]>([]);
+
+  // Imágenes locales de vehículos (solo frontend, no interactúan con el backend)
+  private readonly LOCAL_IMAGES_KEY = 'vehiculos_imagenes_local';
+  public imagenesLocales = signal<Record<number, string>>({});
+  public previewImageUrl = signal<string | null>(null);
 
   // Formulario reactivo
   public vehiculoForm = this.fb.group({
@@ -75,6 +81,38 @@ export class Vehiculos implements OnInit {
     this.loadVehiculos();
     this.loadClientes();
     this.loadSolicitudesPendientes();
+    this.loadImagenesLocales();
+  }
+
+  private loadImagenesLocales(): void {
+    try {
+      const raw = localStorage.getItem(this.LOCAL_IMAGES_KEY);
+      this.imagenesLocales.set(raw ? JSON.parse(raw) : {});
+    } catch {
+      this.imagenesLocales.set({});
+    }
+  }
+
+  private guardarImagenLocal(id: number, dataUrl: string): void {
+    const actualizado = { ...this.imagenesLocales(), [id]: dataUrl };
+    this.imagenesLocales.set(actualizado);
+    try {
+      localStorage.setItem(this.LOCAL_IMAGES_KEY, JSON.stringify(actualizado));
+    } catch (e) {
+      console.error('No se pudo guardar la imagen localmente:', e);
+    }
+  }
+
+  getImagenLocal(vehiculo: Vehiculo): string | null {
+    return this.imagenesLocales()[vehiculo.id] ?? null;
+  }
+
+  openImagePreview(url: string): void {
+    this.previewImageUrl.set(url);
+  }
+
+  closeImagePreview(): void {
+    this.previewImageUrl.set(null);
   }
 
   loadSolicitudesPendientes(): void {
@@ -122,6 +160,7 @@ export class Vehiculos implements OnInit {
 
   toggleForm(): void {
     this.selectedFile = null;
+    this.selectedFileDataUrl = null;
     this.isEditing.set(false);
     this.currentVehiculoId.set(null);
     this.vehiculoForm.get('id_cliente')?.enable();
@@ -133,15 +172,24 @@ export class Vehiculos implements OnInit {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
       this.selectedFile = input.files[0];
+      const reader = new FileReader();
+      reader.onload = () => {
+        // Se captura la vista previa en Base64 al momento de adjuntar la foto (solo frontend).
+        this.selectedFileDataUrl = reader.result as string;
+      };
+      reader.readAsDataURL(this.selectedFile);
     } else {
       this.selectedFile = null;
+      this.selectedFileDataUrl = null;
     }
   }
 
   editVehiculo(vehiculo: Vehiculo): void {
+    this.selectedFile = null;
+    this.selectedFileDataUrl = null;
     this.isEditing.set(true);
     this.currentVehiculoId.set(vehiculo.id);
-    
+
     this.vehiculoForm.patchValue({
       id_cliente: String(vehiculo.id_cliente),
       marca: vehiculo.marca,
@@ -181,7 +229,13 @@ export class Vehiculos implements OnInit {
       : this.adminService.createVehiculo(formData);
 
     request.subscribe({
-      next: () => {
+      next: (result: any) => {
+        if (this.selectedFileDataUrl) {
+          const idVehiculo = this.isEditing() ? this.currentVehiculoId() : result?.id;
+          if (idVehiculo) {
+            this.guardarImagenLocal(idVehiculo, this.selectedFileDataUrl);
+          }
+        }
         Swal.fire({
           title: '¡Éxito!',
           text: this.isEditing() ? 'Vehículo actualizado correctamente' : 'Vehículo registrado correctamente',
